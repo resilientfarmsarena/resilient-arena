@@ -77,6 +77,8 @@ const F = {
   references:   'flddVHM6d0xzrfmWB',
   over18:       'fld22UW3px3Oe0tMS', // "18 or Older"
   timeOfDay:    'fldsXD2YBWbqo1NRs', // "Time of Day Preference"
+  physicalWork:    'fldtgS9R9kcm5yZVF', // "Physical Work": Yes to all, No to some
+  physicalAnswers: 'fldIlAjIzlpjlNZAO', // "Physical Work Answers"
 };
 
 /* The only answers the time of day question can give. typecast is on,
@@ -112,6 +114,21 @@ function strList(v, maxItems = 20, maxLen = 120) {
 }
 
 function bool(v) { return v === true || v === 'true'; }
+
+/* The physical questions as the page sent them: the wording the
+   applicant was shown, and Yes or No. The wording comes from the page
+   on purpose. The job's list can be edited while a form sits open, and
+   what must be kept is the question this person actually answered.
+   Anything that is not a plain yes or no is dropped. */
+function physicalAnswers(v) {
+  if (!Array.isArray(v)) return [];
+  return v.slice(0, 30)
+    .map((x) => ({
+      question: str(x && x.question, 300).replace(/\s+/g, ' '),
+      answer: str(x && x.answer, 3),
+    }))
+    .filter((x) => x.question && (x.answer === 'Yes' || x.answer === 'No'));
+}
 
 function isEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v); }
 
@@ -161,7 +178,12 @@ module.exports = async (req, res) => {
   fields[F.groundsSkills] = strList(p.groundsSkills);
   if (str(p.otherSkills, 2000)) fields[F.otherSkills] = str(p.otherSkills, 2000);
   fields[F.horseSkills]  = strList(p.horseSkills);
-  fields[F.equipment]    = strList(p.equipment);
+  /* "None yet" beside real equipment is a contradiction. The page no
+     longer allows the pair; this covers a page loaded before it was
+     fixed. What they can run is the answer worth keeping. */
+  const equipment = strList(p.equipment);
+  const runsSomething = equipment.some((v) => v !== 'None yet') || !!str(p.otherEquipment, 2000);
+  fields[F.equipment]    = runsSomething ? equipment.filter((v) => v !== 'None yet') : equipment;
   if (str(p.otherEquipment, 2000)) fields[F.otherEquip] = str(p.otherEquipment, 2000);
   if (str(p.applicator, 120)) fields[F.applicator] = str(p.applicator, 120);
   fields[F.horseExp]     = str(p.horseExperience, 200);
@@ -209,6 +231,21 @@ module.exports = async (req, res) => {
   try {
     const job = await jobFor(str(p.job, 60).toLowerCase());
     if (job) fields[F.job] = [job.id];
+
+    /* The physical questions. Both columns stay empty for a job that
+       asks none, and for a page that sent none: someone who opened the
+       form before the questions existed is still taken, and the app
+       shows them as not asked. "Yes to all" is only ever written when
+       every question sent came back answered. A No changes nothing
+       else: the application saves and the thank-you is the same. */
+    const sent = job && !job.physical.length ? [] : (Array.isArray(p.physical) ? p.physical : []);
+    const answered = physicalAnswers(sent);
+    if (answered.length) {
+      fields[F.physicalAnswers] = answered.map((a) => `${a.answer} - ${a.question}`).join('\n');
+      if (answered.length === sent.length) {
+        fields[F.physicalWork] = answered.every((a) => a.answer === 'Yes') ? 'Yes to all' : 'No to some';
+      }
+    }
 
     const data = await airtableRequest(HIRING_BASE, TABLE, {
       method: 'POST',

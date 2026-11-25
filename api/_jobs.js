@@ -59,6 +59,10 @@ const F = {
      Their text stays in the fields above so a section can be switched
      back on. */
   sectionsOff:  'fldDwme906fHnLfTN',
+  /* "Physical Demands": one demand per line, set in the app. Each line
+     becomes a yes-or-no question on the application form. The website
+     only reads it. */
+  physical:     'fldliFrXdJ4YtmeOB',
 };
 
 /* How many times each job page has been opened: two number columns the
@@ -176,6 +180,7 @@ function shape(record) {
     fit: items(f[F.fit]),
     fitClosing: paragraphs(f[F.fitClosing]),
     datePosted: text(f[F.datePosted]),
+    physical: paragraphs(f[F.physical]),
   }, ...off);
 }
 

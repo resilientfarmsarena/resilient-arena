@@ -326,6 +326,36 @@ function jobSections(job) {
 const chip = (name, value, label, id) =>
   `<label><input type="checkbox"${id ? ` id="${id}"` : ''} name="${name}" value="${esc(value)}"><span>${esc(label || value)}</span></label>`;
 
+/* The physical questions: one yes or no for each line of the job's
+   Physical Demands, worded exactly as it is written there. A job with
+   none has no section at all.
+
+   Keep this to the work itself. No "please explain" box and nothing
+   about health, injuries, age, height or weight: a free-text box here
+   invites medical details the office must not collect. Every applicant
+   for a job is asked the same list, and neither answer is picked ahead
+   of time. A No is saved like any other answer; the form never warns
+   about it or turns anyone away. */
+function physicalQuestions(job) {
+  if (!job.physical.length) return '';
+  return `
+    <div class="form-group">
+      <div class="step-label">The physical side of the job</div>
+      <p class="group-note">This job is hard physical work. Everyone who applies answers the same questions.</p>
+      <p class="group-lead">Can you:</p>
+      <div class="form-grid">
+        ${job.physical.map((q, i) => `<div class="f full" data-physical="${esc(q)}">
+          <div class="lbl" id="lbl-phys-${i}">${esc(q)} <span class="req">*</span></div>
+          <div class="chips" role="radiogroup" aria-labelledby="lbl-phys-${i}">
+            <label><input type="radio" name="phys${i}" value="Yes" required><span>Yes</span></label>
+            <label><input type="radio" name="phys${i}" value="No"><span>No</span></label>
+          </div>
+        </div>`).join('\n        ')}
+      </div>
+    </div>
+`;
+}
+
 /* The application. The questions and their notes are the same for every
    job today, and several are worded for the caretaker job: two days a
    week, grounds work, no horse experience needed. Revisit them before a
@@ -475,7 +505,7 @@ function applyForm(job) {
         <label class="check"><input type="checkbox" name="workAuth" required><span>I am legally allowed to work in the United States <span class="req">*</span></span></label>
       </div>
     </div>
-
+${physicalQuestions(job)}
     <div class="form-group">
       <div class="step-label">In your own words</div>
       <div class="form-grid">

@@ -438,6 +438,10 @@ input[type=file]::file-selector-button {
 .req { color: #9B3A2E; }
 .opt { font-weight: 400; font-size: 0.88rem; opacity: 0.7; }
 .help { font-size: 0.85rem; line-height: 1.5; opacity: 0.75; margin-top: 0.45rem; }
+/* The two lines under a group's label, before its questions. */
+.group-note { font-size: 0.98rem; line-height: 1.6; margin-top: 1rem; max-width: 64ch; }
+.group-lead { font-size: 0.98rem; font-weight: 500; margin-top: 1.1rem; }
+.group-lead + .form-grid { margin-top: 0.9rem; }
 .otherwrap { margin-top: 1rem; }
 .otherwrap label { display: block; font-size: 0.98rem; font-weight: 500; margin-bottom: 0.5rem; }
 

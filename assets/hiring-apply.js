@@ -97,6 +97,27 @@
     msg.textContent = text;
     msg.hidden = false;
   }
+  /* "None yet, happy to learn" and real equipment cannot both be true.
+     Ticking one side unticks the other. The write-in chip counts as
+     equipment, and unticking it here also puts its box away. */
+  (function () {
+    var boxes = Array.prototype.slice.call(
+      document.querySelectorAll('input[name="equipment"]'));
+    var none = boxes.filter(function (b) { return b.value === "None yet"; })[0];
+    if (!none) return;
+    function untick(b) {
+      if (!b.checked) return;
+      b.checked = false;
+      b.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    boxes.forEach(function (b) {
+      b.addEventListener("change", function () {
+        if (!b.checked) return;
+        if (b === none) boxes.forEach(function (o) { if (o !== none) untick(o); });
+        else untick(none);
+      });
+    });
+  })();
 
   /* A question marked as missing stops being marked the moment it is
      answered, rather than staying red until the next try at sending. */
@@ -220,6 +241,16 @@
 
     var get = function (id) { var el = document.getElementById(id); return el ? (el.value || "").trim() : ""; };
 
+    /* The physical questions, when the job has any. Each goes up with
+       its wording as shown, so the application keeps the questions this
+       person was actually asked even if the job's list changes later. */
+    var physical = Array.prototype.slice
+      .call(form.querySelectorAll("[data-physical]"))
+      .map(function (el) {
+        var picked = el.querySelector("input:checked");
+        return { el: el, question: el.getAttribute("data-physical"), answer: picked ? picked.value : "" };
+      });
+
     var p = {
       /* Which job this is for. The server links the application to it. */
       job: form.getAttribute("data-job") || "",
@@ -249,7 +280,8 @@
       whyUs: get("whyUs"),
       references: get("references"),
       rate: get("rate"),
-      heardFrom: get("heardFrom")
+      heardFrom: get("heardFrom"),
+      physical: physical.map(function (q) { return { question: q.question, answer: q.answer }; })
     };
 
     /* Each row: is it missing, how to say so, and the element whose
@@ -272,9 +304,12 @@
       [!p.over18, "the box saying you are 18 or older", form.over18],
       [!p.license, "the driver’s license box", form.license],
       [!p.transportation, "the box about getting to and from work", form.transportation],
-      [!p.workAuth, "the box saying you can work in the US", form.workAuth],
+      [!p.workAuth, "the box saying you can work in the US", form.workAuth]
+    ].concat(physical.map(function (q) {
+      return [!q.answer, "a yes or no for each physical question", q.el];
+    }), [
       [!p.workHistory, "where you have worked", byId("workHistory")]
-    ];
+    ]);
 
     var missing = [];
     var first = null;
@@ -291,9 +326,10 @@
     if (missing.length) {
       /* Name what is missing while that is still a short sentence. Past
          a few, a list only reads as a wall, and the red marks say it
-         better. */
+         better. The physical questions share one name, said once. */
+      var named = missing.filter(function (m, i) { return missing.indexOf(m) === i; });
       say(missing.length <= 3
-        ? "We still need " + missing.join(", ") + ". We marked " +
+        ? "We still need " + named.join(", ") + ". We marked " +
           (missing.length === 1 ? "it" : "them") + " in red above."
         : "There are " + missing.length + " questions we still need answered. We marked them in red above.");
       if (first) first.scrollIntoView({ behavior: "smooth", block: "center" });
