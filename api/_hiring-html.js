@@ -193,18 +193,17 @@ function payLine(job) {
 /* ------------------------------------------------------------------
    /hiring: every open job.
    ------------------------------------------------------------------ */
+/* A job on the list: photo, what kind of job, title, summary, and the
+   way in. Schedule and pay are on the job's own page, and the summary
+   can carry them; they are left off the card (Tyesha, 12/8). */
 function jobCard(job) {
   const kicker = [job.type, job.taxForm, job.location].filter(Boolean).map(esc).join(' &middot; ');
-  const facts = [['Schedule', job.schedule], ['Pay', job.pay]].filter(([, v]) => v);
   return `<a class="job${job.photo ? '' : ' job--plain'}" href="/hiring/${esc(job.slug)}">
   ${job.photo ? `<div class="job-photo"><img src="${esc(job.photo.url)}" alt="" loading="lazy" decoding="async"></div>` : ''}
   <div class="job-main">
     ${kicker ? `<div class="job-kicker">${kicker}</div>` : ''}
     <h2 class="job-title">${esc(job.title)}</h2>
     ${job.summary ? `<p class="job-sum">${esc(job.summary)}</p>` : ''}
-    ${facts.length ? `<dl class="job-facts">
-      ${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('\n      ')}
-    </dl>` : ''}
     <span class="btn">See this job</span>
   </div>
 </a>`;
