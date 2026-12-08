@@ -183,6 +183,9 @@ module.exports = async (req, res) => {
   /* Pick-one columns only get an answer that was given. With typecast
      on, an empty string is not "no answer": Airtable adds a blank choice
      to the column and files the application under it. */
+  /* The form stopped asking for Desired Hours on 12/8/2026: the two days
+     question above it already says who wants full time later. Kept for
+     a form that was open at the time. */
   if (str(p.desiredHours, 120)) fields[F.desiredHours] = str(p.desiredHours, 120);
   if (str(p.roleFit, 120)) fields[F.roleFit] = str(p.roleFit, 120);
   fields[F.availability] = strList(p.availability, 7);

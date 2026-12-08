@@ -432,14 +432,6 @@ function applyForm(job) {
           </select>
           <p class="help">Answer honestly. If you need full time today, say so and we will keep you in mind as we grow.</p>
         </div>
-        <div class="f full f--short">
-          <label for="desiredHours">Later on, how much do you want to work? <span class="req">*</span></label>
-          <select id="desiredHours" name="desiredHours" required>
-            <option value="">Pick one</option>
-            ${[['Full time', 'Full time'], ['Part time', 'Part time'], ['Weekends only', 'Weekends only'], ['Fill-in / as needed', 'Just now and then']].map(([saved, shown]) => `<option value="${esc(saved)}">${esc(shown)}</option>`).join('')}
-          </select>
-          <p class="help">This job starts at two days a week. We ask so we know who wants more days as we grow.</p>
-        </div>
         <div class="f full" id="f-avail">
           <div class="lbl" id="lbl-avail">Which days do you prefer to work? <span class="req">*</span> <span class="opt">pick two</span></div>
           <div class="chips" role="group" aria-labelledby="lbl-avail">
