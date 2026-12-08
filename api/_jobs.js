@@ -212,14 +212,24 @@ function openJobs(jobs) {
     .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
 }
 
+/* Link names a job used to have. A link that was texted, posted or
+   printed keeps working after a rename: the page forwards to the new
+   name, and an application or a visit sent under the old name still
+   lands on the job. Old name on the left, the name it has now on the
+   right. A name still in use by a job always wins over this list. */
+const RENAMED = {
+  caretaker: 'ranch-hand', // Arena & Grounds Caretaker became Ranch Hand, 12/8/2026
+};
+
 /* One job by its link name. If two rows were ever given the same name,
    the open one wins, then the closed one, so a stray draft can never
    hide a job that is posted. */
 function findJob(jobs, slug) {
   const rank = { Open: 0, Closed: 1 };
-  return jobs
-    .filter((j) => j.slug === slug)
+  const named = (name) => jobs
+    .filter((j) => j.slug === name)
     .sort((a, b) => (rank[a.status] ?? 2) - (rank[b.status] ?? 2))[0] || null;
+  return named(slug) || (RENAMED[slug] ? named(RENAMED[slug]) : null);
 }
 
 /* Adds one to a job's Page Views, and to Visitors when it is this

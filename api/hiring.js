@@ -58,6 +58,14 @@ module.exports = async (req, res) => {
   const job = SLUG_RE.test(slug) ? findJob(jobs, slug) : null;
   if (!job) return send(res, 404, pages.notFoundPage(), CACHE);
 
+  /* Found under a name the job used to have: send the visitor to the
+     name it has now, so there is one address for the page. */
+  if (job.slug !== slug && job.status !== 'Draft') {
+    res.setHeader('Location', `/hiring/${job.slug}`);
+    res.setHeader('Cache-Control', CACHE);
+    return res.status(308).end();
+  }
+
   if (job.status === 'Open') return send(res, 200, pages.jobPage(job), CACHE);
   if (job.status === 'Closed') return send(res, 410, pages.closedPage(job), CACHE);
 

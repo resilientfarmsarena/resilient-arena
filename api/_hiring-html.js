@@ -284,6 +284,16 @@ function sheet(tag, heading, inner) {
 function jobSections(job) {
   const out = [];
 
+  /* The work comes first: people want to know the job, the pay and the
+     skills before the story of where it can go (Tyesha, 12/8). */
+  if (job.dutiesHeading || job.dutiesIntro.length || job.duties.length) {
+    out.push(sheet('The job', job.dutiesHeading || 'What you would do', `${paras(job.dutiesIntro)}
+  ${job.duties.length ? `<ul class="tasks">
+    ${job.duties.map((d) => `<li><b>${esc(d.heading)}</b>${d.detail ? ' ' + esc(d.detail) : ''}</li>`).join('\n    ')}
+  </ul>` : ''}
+  ${paras(job.dutiesNote, 'fine')}`));
+  }
+
   if (job.oppHeading || job.oppIntro.length || job.steps.length || job.oppClosing.length) {
     out.push(sheet('The opportunity', job.oppHeading || 'Where this can go', `${paras(job.oppIntro)}
   ${job.steps.length ? `<ol class="path">
@@ -297,14 +307,6 @@ function jobSections(job) {
   ${job.bigNumber ? `<div><div class="bignum-n">${esc(job.bigNumber)}</div>${job.bigLabel ? `<div class="bignum-l">${esc(job.bigLabel)}</div>` : ''}</div>` : ''}
   <div>${paras(job.bigText)}</div>
 </div>`);
-  }
-
-  if (job.dutiesHeading || job.dutiesIntro.length || job.duties.length) {
-    out.push(sheet('The job', job.dutiesHeading || 'What you would do', `${paras(job.dutiesIntro)}
-  ${job.duties.length ? `<ul class="tasks">
-    ${job.duties.map((d) => `<li><b>${esc(d.heading)}</b>${d.detail ? ' ' + esc(d.detail) : ''}</li>`).join('\n    ')}
-  </ul>` : ''}
-  ${paras(job.dutiesNote, 'fine')}`));
   }
 
   if (job.promises.length) {
@@ -322,6 +324,22 @@ function jobSections(job) {
 
   return out.join('\n\n');
 }
+
+/* A short extra question that shows only when its skill is ticked.
+   These are the skills that put someone ahead for this job, so a tick
+   alone is not enough to go on. All are optional. `field` is the name
+   the answer travels under; api/apply.js maps it to its own column.
+
+   Fence repair has one too, approved with the others (Tyesha, 12/8):
+     'Fence repair': { box: 'skillFence', field: 'fenceDetail',
+       ask: 'What kind of fence have you built or fixed, and what did you use?' }
+   It is held back until its "Fence Experience" column exists in Arena
+   Candidates. Asking a question whose answer cannot be saved would be
+   worse than not asking it. */
+const FOLLOW_UPS = {
+  'Welding':        { box: 'skillWelding',  field: 'weldingDetail',  ask: 'Stick, MIG, or both? What is the last thing you welded?' },
+  'Basic plumbing': { box: 'skillPlumbing', field: 'plumbingDetail', ask: 'What have you fixed?' },
+};
 
 const chip = (name, value, label, id) =>
   `<label><input type="checkbox"${id ? ` id="${id}"` : ''} name="${name}" value="${esc(value)}"><span>${esc(label || value)}</span></label>`;
@@ -393,6 +411,13 @@ function applyForm(job) {
           <label for="city">Town you live in <span class="req">*</span></label>
           <input id="city" name="city" type="text" autocomplete="address-level2" placeholder="Abilene" required>
         </div>
+        <div class="f full f--short">
+          <label for="driveTime">About how long is your drive to the arena? <span class="req">*</span></label>
+          <select id="driveTime" name="driveTime" required>
+            <option value="">Pick one</option>
+            ${['Under 15 min', '15-30 min', '30-45 min', '45+ min'].map(option).join('')}
+          </select>
+        </div>
         <!-- This wording is what an applicant agrees to, and Tyesha wrote
              it word for word on 14 November 2026. It is not the same as
              the boarding forms': those are about boarding and arena rental
@@ -449,10 +474,14 @@ function applyForm(job) {
         <div class="f full" id="f-grounds">
           <div class="lbl" id="lbl-grounds">Which of these have you done before? <span class="req">*</span> <span class="opt">tap all that apply</span></div>
           <div class="chips" role="group" aria-labelledby="lbl-grounds">
-            ${['Mowing', 'Weed eating', 'Herbicide / weed spraying', 'Tractor & arena drag', 'Fence repair', 'Welding', 'Small engine maintenance', 'Basic plumbing / electrical', 'Brush & tree clearing', 'Pressure washing', 'Stall cleaning', 'Trailer driving'].map((v) => chip('groundsSkills', v)).join('\n            ')}
+            ${['Mowing', 'Weed eating', 'Herbicide / weed spraying', 'Tractor & arena drag', 'Fence repair', 'Welding', 'Small engine maintenance', 'Basic plumbing', 'Basic electrical', 'Brush & tree clearing', 'Pressure washing', 'Stall cleaning', 'Trailer driving'].map((v) => chip('groundsSkills', v, v, FOLLOW_UPS[v] ? FOLLOW_UPS[v].box : '')).join('\n            ')}
             ${chip('groundsSkills', 'Other', 'Something else', 'skillsOther')}
           </div>
           <p class="help">This is the main part of the job. Tap everything you have hands-on experience with, even if it was years ago.</p>
+          ${Object.values(FOLLOW_UPS).map((q) => `<div class="otherwrap" id="${q.field}Wrap" data-follows="${q.box}" hidden>
+            <label for="${q.field}">${esc(q.ask)} <span class="opt">optional</span></label>
+            <input id="${q.field}" name="${q.field}" type="text">
+          </div>`).join('\n          ')}
           <div class="otherwrap" id="skillsOtherWrap" hidden>
             <label for="otherSkills">What else have you done? <span class="opt">optional</span></label>
             <input id="otherSkills" name="otherSkills" type="text" placeholder="Anything that is not on the list">
@@ -461,7 +490,7 @@ function applyForm(job) {
         <div class="f full" id="f-equip">
           <div class="lbl" id="lbl-equip">What equipment can you run? <span class="req">*</span> <span class="opt">tap all that apply</span></div>
           <div class="chips" role="group" aria-labelledby="lbl-equip">
-            ${['Tractor', 'Skid steer', 'Arena drag', 'UTV', 'Truck & gooseneck', 'Truck & bumper pull', 'Mower / shredder', 'Chainsaw'].map((v) => chip('equipment', v)).join('\n            ')}
+            ${['Tractor', 'Skid steer', 'Arena drag', 'UTV', 'Truck & gooseneck', 'Truck & bumper pull', 'Mower / shredder', 'Chainsaw', 'Welder', 'Post driver or auger'].map((v) => chip('equipment', v)).join('\n            ')}
             ${chip('equipment', 'None yet', 'None yet, happy to learn')}
             ${chip('equipment', 'Other', 'Something else', 'equipOther')}
           </div>
@@ -510,7 +539,7 @@ ${physicalQuestions(job)}
       <div class="step-label">In your own words</div>
       <div class="form-grid">
         <div class="f full">
-          <label for="workHistory">Where have you worked, and what did you do? <span class="req">*</span></label>
+          <label for="workHistory">Where have you worked, what did you do, and about how long were you at each place? <span class="req">*</span></label>
           <textarea id="workHistory" name="workHistory" placeholder="Ranches, landscaping, construction, anywhere. Roughly when, and what you were in charge of." required></textarea>
           <p class="help">A few sentences is plenty. You do not need a resume.</p>
         </div>
@@ -524,8 +553,8 @@ ${physicalQuestions(job)}
           <p class="help">Past bosses or coworkers are best. Optional, but it helps.</p>
         </div>
         <div class="f">
-          <label for="rate">What pay are you hoping for? <span class="opt">optional</span></label>
-          <input id="rate" name="rate" type="text" inputmode="decimal" autocomplete="off">
+          <label for="rate">What pay are you hoping for? <span class="req">*</span></label>
+          <input id="rate" name="rate" type="text" inputmode="decimal" autocomplete="off" required>
           <p class="help">A dollar amount per hour. Numbers only.</p>
         </div>
         <div class="f">
@@ -547,7 +576,7 @@ ${physicalQuestions(job)}
 
     <div class="send">
       <button class="btn" type="submit" id="submitBtn">Send my application</button>
-      <p>We read every one. You will hear back within seven days.</p>
+      <p>We read every one. You will hear from us within seven days with an update.</p>
     </div>
   </form>
 
@@ -569,6 +598,21 @@ const EMPLOYMENT = {
 
 /* What a search engine reads to list the job. Only ever built for a
    job that is open. */
+/* The pay for the job listing data search engines read, taken from
+   the Pay line so there is one place to change it: "$18-$20 an hour"
+   gives 18 to 20 an hour, "$18 an hour" gives 18. A Pay line with no
+   dollar figure, or no "hour", gives nothing rather than a guess. */
+function baseSalary(pay) {
+  if (!/\b(hour|hr)\b/i.test(pay)) return null;
+  const range = /\$\s*(\d+(?:\.\d+)?)\s*(?:-|\u2013|to)\s*\$?\s*(\d+(?:\.\d+)?)/i.exec(pay);
+  const one = /\$\s*(\d+(?:\.\d+)?)/.exec(pay);
+  if (!range && !one) return null;
+  const value = range
+    ? { '@type': 'QuantitativeValue', minValue: Number(range[1]), maxValue: Number(range[2]), unitText: 'HOUR' }
+    : { '@type': 'QuantitativeValue', value: Number(one[1]), unitText: 'HOUR' };
+  return { '@type': 'MonetaryAmount', currency: 'USD', value };
+}
+
 function jobPosting(job, url) {
   const html = [
     ...job.intro.map((t) => `<p>${esc(t)}</p>`),
@@ -603,6 +647,8 @@ function jobPosting(job, url) {
     };
   }
   if (job.schedule) ld.workHours = job.schedule;
+  const salary = baseSalary(job.pay);
+  if (salary) ld.baseSalary = salary;
   return ld;
 }
 

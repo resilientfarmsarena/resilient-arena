@@ -77,6 +77,9 @@ const F = {
   references:   'flddVHM6d0xzrfmWB',
   over18:       'fld22UW3px3Oe0tMS', // "18 or Older"
   timeOfDay:    'fldsXD2YBWbqo1NRs', // "Time of Day Preference"
+  driveTime:       'fld0E2uCSGWCFzfT8', // "Drive Time to Arena"
+  weldingDetail:   'fld4U4i3Ca0nR2pxo', // "Welding Experience"
+  plumbingDetail:  'fldf1WSQMW9N0lTT6', // "Plumbing Experience"
   physicalWork:    'fldtgS9R9kcm5yZVF', // "Physical Work": Yes to all, No to some
   physicalAnswers: 'fldIlAjIzlpjlNZAO', // "Physical Work Answers"
 };
@@ -84,6 +87,10 @@ const F = {
 /* The only answers the time of day question can give. typecast is on,
    so anything else would become a new option in the column. */
 const TIMES_OF_DAY = new Set(['Mornings', 'Afternoons', 'Either']);
+
+/* The same goes for the drive. These are the four choices the column
+   has, spelled as it spells them. */
+const DRIVE_TIMES = new Set(['Under 15 min', '15-30 min', '30-45 min', '45+ min']);
 
 /* The page says which job the application is for by the job's link
    name, the last part of /hiring/<name>. Turned into the job here: its
@@ -202,6 +209,10 @@ module.exports = async (req, res) => {
 
   fields[F.over18] = bool(p.over18);
   if (TIMES_OF_DAY.has(str(p.timeOfDay, 40))) fields[F.timeOfDay] = str(p.timeOfDay, 40);
+  if (DRIVE_TIMES.has(str(p.driveTime, 40))) fields[F.driveTime] = str(p.driveTime, 40);
+  /* The follow-up answers to a ticked skill. Optional on the page. */
+  if (str(p.weldingDetail, 500)) fields[F.weldingDetail] = str(p.weldingDetail, 500);
+  if (str(p.plumbingDetail, 500)) fields[F.plumbingDetail] = str(p.plumbingDetail, 500);
   if (str(p.rate, 120)) fields[F.rate] = str(p.rate, 120);
   if (str(p.heardFrom, 200)) fields[F.heardFrom] = str(p.heardFrom, 200);
 

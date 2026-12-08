@@ -97,6 +97,18 @@
     msg.textContent = text;
     msg.hidden = false;
   }
+  /* A skill with a follow-up question shows it while the skill is
+     ticked, and clears the answer when it is unticked. */
+  Array.prototype.forEach.call(document.querySelectorAll("[data-follows]"), function (wrap) {
+    var box = document.getElementById(wrap.getAttribute("data-follows"));
+    var input = wrap.querySelector("input");
+    if (!box || !input) return;
+    box.addEventListener("change", function () {
+      wrap.hidden = !box.checked;
+      if (!box.checked) input.value = "";
+    });
+  });
+
   /* "None yet, happy to learn" and real equipment cannot both be true.
      Ticking one side unticks the other. The write-in chip counts as
      equipment, and unticking it here also puts its box away. */
@@ -260,6 +272,7 @@
       okToText: document.getElementById("okToText").checked,
       email: get("email"),
       city: get("city"),
+      driveTime: get("driveTime"),
       roleFit: get("roleFit"),
       desiredHours: get("desiredHours"),
       availability: checkedValues("availability"),
@@ -267,6 +280,9 @@
       startDate: get("startDate"),
       groundsSkills: checkedValues("groundsSkills"),
       otherSkills: get("otherSkills"),
+      fenceDetail: get("fenceDetail"),
+      weldingDetail: get("weldingDetail"),
+      plumbingDetail: get("plumbingDetail"),
       horseSkills: checkedValues("horseSkills"),
       equipment: checkedValues("equipment"),
       otherEquipment: get("otherEquipment"),
@@ -294,6 +310,7 @@
       [p.phone.replace(/\D/g, "").length < 10, "a complete phone number", byId("phone")],
       [!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(p.email), p.email ? "an email address we can read" : "your email address", byId("email")],
       [!p.city, "the town you live in", byId("city")],
+      [!p.driveTime, "about how long your drive is", byId("driveTime")],
       [!p.roleFit, "whether two days a week works for you", byId("roleFit")],
       [!p.desiredHours, "how many hours you are looking for", byId("desiredHours")],
       [p.availability.length !== 2, "exactly two days you prefer to work", byId("f-avail")],
@@ -308,7 +325,8 @@
     ].concat(physical.map(function (q) {
       return [!q.answer, "a yes or no for each physical question", q.el];
     }), [
-      [!p.workHistory, "where you have worked", byId("workHistory")]
+      [!p.workHistory, "where you have worked", byId("workHistory")],
+      [!p.rate, "what pay you are hoping for", byId("rate")]
     ]);
 
     var missing = [];
