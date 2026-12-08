@@ -89,7 +89,9 @@ const F = {
 const TIMES_OF_DAY = new Set(['Mornings', 'Afternoons', 'Either']);
 
 /* The same goes for the drive. These are the four choices the column
-   has, spelled as it spells them. */
+   has, spelled as it spells them. The form stopped asking this the day
+   it started (Tyesha, 12/8): with no address on the page, people could
+   not answer it. Kept so a form opened that day still saves its answer. */
 const DRIVE_TIMES = new Set(['Under 15 min', '15-30 min', '30-45 min', '45+ min']);
 
 /* The page says which job the application is for by the job's link
@@ -178,8 +180,11 @@ module.exports = async (req, res) => {
   fields[F.email]        = email;
   fields[F.city]         = city;
   fields[F.positions]    = strList(p.positionInterest);
-  fields[F.desiredHours] = str(p.desiredHours, 120);
-  fields[F.roleFit]      = str(p.roleFit, 120);
+  /* Pick-one columns only get an answer that was given. With typecast
+     on, an empty string is not "no answer": Airtable adds a blank choice
+     to the column and files the application under it. */
+  if (str(p.desiredHours, 120)) fields[F.desiredHours] = str(p.desiredHours, 120);
+  if (str(p.roleFit, 120)) fields[F.roleFit] = str(p.roleFit, 120);
   fields[F.availability] = strList(p.availability, 7);
   if (isDate(str(p.startDate, 10))) fields[F.startDate] = str(p.startDate, 10);
   fields[F.groundsSkills] = strList(p.groundsSkills);
@@ -193,7 +198,7 @@ module.exports = async (req, res) => {
   fields[F.equipment]    = runsSomething ? equipment.filter((v) => v !== 'None yet') : equipment;
   if (str(p.otherEquipment, 2000)) fields[F.otherEquip] = str(p.otherEquipment, 2000);
   if (str(p.applicator, 120)) fields[F.applicator] = str(p.applicator, 120);
-  fields[F.horseExp]     = str(p.horseExperience, 200);
+  if (str(p.horseExperience, 200)) fields[F.horseExp] = str(p.horseExperience, 200);
 
   const years = Number(p.horseYears);
   if (p.horseYears !== '' && p.horseYears !== undefined && Number.isFinite(years) && years >= 0 && years < 100) {

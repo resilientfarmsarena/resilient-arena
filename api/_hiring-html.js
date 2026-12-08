@@ -411,13 +411,6 @@ function applyForm(job) {
           <label for="city">Town you live in <span class="req">*</span></label>
           <input id="city" name="city" type="text" autocomplete="address-level2" placeholder="Abilene" required>
         </div>
-        <div class="f full f--short">
-          <label for="driveTime">About how long is your drive to the arena? <span class="req">*</span></label>
-          <select id="driveTime" name="driveTime" required>
-            <option value="">Pick one</option>
-            ${['Under 15 min', '15-30 min', '30-45 min', '45+ min'].map(option).join('')}
-          </select>
-        </div>
         <!-- This wording is what an applicant agrees to, and Tyesha wrote
              it word for word on 14 November 2026. It is not the same as
              the boarding forms': those are about boarding and arena rental
@@ -440,11 +433,12 @@ function applyForm(job) {
           <p class="help">Answer honestly. If you need full time today, say so and we will keep you in mind as we grow.</p>
         </div>
         <div class="f full f--short">
-          <label for="desiredHours">How many hours are you looking for overall? <span class="req">*</span></label>
+          <label for="desiredHours">Later on, how much do you want to work? <span class="req">*</span></label>
           <select id="desiredHours" name="desiredHours" required>
             <option value="">Pick one</option>
-            ${['Full time', 'Part time', 'Weekends only', 'Fill-in / as needed'].map(option).join('')}
+            ${[['Full time', 'Full time'], ['Part time', 'Part time'], ['Weekends only', 'Weekends only'], ['Fill-in / as needed', 'Just now and then']].map(([saved, shown]) => `<option value="${esc(saved)}">${esc(shown)}</option>`).join('')}
           </select>
+          <p class="help">This job starts at two days a week. We ask so we know who wants more days as we grow.</p>
         </div>
         <div class="f full" id="f-avail">
           <div class="lbl" id="lbl-avail">Which days do you prefer to work? <span class="req">*</span> <span class="opt">pick two</span></div>
@@ -539,9 +533,9 @@ ${physicalQuestions(job)}
       <div class="step-label">In your own words</div>
       <div class="form-grid">
         <div class="f full">
-          <label for="workHistory">Where have you worked, what did you do, and about how long were you at each place? <span class="req">*</span></label>
-          <textarea id="workHistory" name="workHistory" placeholder="Ranches, landscaping, construction, anywhere. Roughly when, and what you were in charge of." required></textarea>
-          <p class="help">A few sentences is plenty. You do not need a resume.</p>
+          <label for="workHistory">Where have you worked? <span class="req">*</span></label>
+          <textarea id="workHistory" name="workHistory" placeholder="Ranches, landscaping, construction, anywhere." required></textarea>
+          <p class="help">Tell us each place, what you did, and about how long you were there. If you upload a resume below, just type &ldquo;in resume&rdquo;.</p>
         </div>
         <div class="f full">
           <label for="whyUs">Why do you want this job? <span class="opt">optional</span></label>
