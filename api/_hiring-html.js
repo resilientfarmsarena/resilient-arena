@@ -42,13 +42,27 @@ const paras = (list, cls) =>
   list.map((t) => `<p${cls ? ` class="${cls}"` : ''}>${esc(t)}</p>`).join('\n');
 
 /* The last word of a heading is set in olive, the way "Request
-   Boarding" is on the boarding page. */
-function accent(title) {
+   Boarding" is on the boarding page. A heading can name different
+   words to carry the olive instead: `phrase`, used when it is found in
+   the heading exactly as written, and ignored when it is not. */
+function accent(title, phrase) {
+  const at = phrase ? title.indexOf(phrase) : -1;
+  if (at >= 0) {
+    return `${esc(title.slice(0, at))}<em>${esc(phrase)}</em>${esc(title.slice(at + phrase.length))}`;
+  }
   const words = title.split(/\s+/).filter(Boolean);
   if (words.length < 2) return esc(title);
   const last = words.pop();
   return `${esc(words.join(' '))} <em>${esc(last)}</em>`;
 }
+
+/* Jobs whose title carries the olive somewhere other than its last
+   word, by link name. Tyesha picks these (12/8). If the job's title is
+   reworded and the words here are no longer in it, the last word takes
+   the olive again, so nothing breaks. */
+const TITLE_OLIVE = {
+  'ranch-hand': 'Arena and Grounds',
+};
 
 function clip(text, max) {
   if (text.length <= max) return text;
@@ -653,7 +667,7 @@ function jobPage(job, { preview = false } = {}) {
       ${preview ? `<p class="preview-note"><strong>Preview.</strong> This job is not posted yet. Only someone with this exact link can see it. It goes on the website when its status is set to Open.</p>` : ''}
       <a class="back" href="/hiring"><span aria-hidden="true">&larr;</span> All open positions</a>
       <div class="tag">Now hiring${job.location ? ` &middot; ${esc(job.location)}` : ''}</div>
-      <h1>${accent(job.title)}</h1>
+      <h1>${accent(job.title, TITLE_OLIVE[job.slug])}</h1>
       ${paras(job.intro, 'lede')}
     </div>
   </section>
@@ -724,7 +738,7 @@ function closedPage(job) {
     title: `${job.title} - Position filled - Resilient Arena`,
     description: `The ${job.title} position at Resilient Arena has been filled.`,
     tag: 'Position filled',
-    heading: accent(job.title),
+    heading: accent(job.title, TITLE_OLIVE[job.slug]),
     text: [
       'This position has been filled. Thank you for your interest.',
       'We are a growing outfit. See what else is open, or tell us what kind of work you do and we will keep you in mind.',
