@@ -21,7 +21,7 @@
    Pages are cached at the edge for half a minute, so a change made in
    Airtable or in the app shows publicly within about a minute. */
 
-const { SLUG_RE, fetchJobs, openJobs, findJob } = require('./_jobs');
+const { SLUG_RE, fetchJobs, openJobs, filledJobs, showsFilled, findJob } = require('./_jobs');
 const pages = require('./_hiring-html');
 
 const CACHE = 'public, max-age=0, s-maxage=30, stale-while-revalidate=30';
@@ -53,25 +53,35 @@ module.exports = async (req, res) => {
   }
 
   const slug = one(req.query && req.query.job).trim().toLowerCase();
-  if (!slug) return send(res, 200, pages.listPage(openJobs(jobs)), CACHE);
+  if (!slug) return send(res, 200, pages.listPage(openJobs(jobs), filledJobs(jobs)), CACHE);
 
   const job = SLUG_RE.test(slug) ? findJob(jobs, slug) : null;
   if (!job) return send(res, 404, pages.notFoundPage(), CACHE);
 
+  /* What the public may see of this job. Anything else, a draft or a
+     status word the website does not know, is a job that is not there. */
+  const open = job.status === 'Open';
+  const filled = showsFilled(job);
+  const gone = job.status === 'Closed' || (job.status === 'Filled' && !filled);
+
   /* Found under a name the job used to have: send the visitor to the
      name it has now, so there is one address for the page. */
-  if (job.slug !== slug && job.status !== 'Draft') {
+  if (job.slug !== slug && (open || filled || gone)) {
     res.setHeader('Location', `/hiring/${job.slug}`);
     res.setHeader('Cache-Control', CACHE);
     return res.status(308).end();
   }
 
-  if (job.status === 'Open') return send(res, 200, pages.jobPage(job), CACHE);
-  if (job.status === 'Closed') return send(res, 410, pages.closedPage(job), CACHE);
+  if (open) return send(res, 200, pages.jobPage(job), CACHE);
+  /* Filled, and still inside its thirty days: the page as written,
+     marked filled, with no way to apply. */
+  if (filled) return send(res, 200, pages.jobPage(job, { filled: true }), CACHE);
+  /* Closed, or filled longer ago than that. */
+  if (gone) return send(res, 410, pages.closedPage(job), CACHE);
 
   /* A draft. Its record ID is long, random, and printed on no public
      page, so it serves as the key to a private look at the job. */
-  if (one(req.query.preview) === job.id) {
+  if (job.status === 'Draft' && one(req.query.preview) === job.id) {
     return send(res, 200, pages.jobPage(job, { preview: true }), 'no-store');
   }
   return send(res, 404, pages.notFoundPage(), CACHE);

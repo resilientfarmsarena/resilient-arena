@@ -15,7 +15,8 @@
      the team      any browser signed in through /team-login
      robots        search engines, link previews, monitors
      previews      a draft's ?preview= page never calls this at all
-     closed jobs   and link names that match no job
+     not open      a filled, closed or draft job, and link names that
+                   match no job
 
    Answers 204 when the view was counted and 202 when it was not, with
    no body either way. The page uses the difference to decide whether to
@@ -79,7 +80,7 @@ module.exports = async (req, res) => {
 
   try {
     const job = await jobFor(slug);
-    if (!job || job.status === 'Closed') return done(res, false);
+    if (!job || job.status !== 'Open') return done(res, false);
     return done(res, await addView(job.id, body.first === true));
   } catch (err) {
     /* A view that could not be counted is not worth an error on the

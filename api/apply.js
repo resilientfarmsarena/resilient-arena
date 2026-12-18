@@ -96,19 +96,28 @@ const DRIVE_TIMES = new Set(['Under 15 min', '15-30 min', '30-45 min', '45+ min'
 
 /* The page says which job the application is for by the job's link
    name, the last part of /hiring/<name>. Turned into the job here: its
-   record to link, and its title for the email to the office. If the
-   name is missing, unknown, or Airtable cannot be read, the application
-   is still taken, just without the link: losing a candidate over a
-   lookup would be the worse outcome. */
+   record to link, its title for the email to the office, and whether
+   it is still taking applications.
+
+   `checked` is false only when the Jobs table could not be read at all.
+   That is not the same as a job that is not there, and the two are
+   handled differently below. */
 async function jobFor(slug) {
-  if (!SLUG_RE.test(slug)) return null;
   try {
-    return findJob(await fetchJobs(), slug) || null;
+    const jobs = await fetchJobs();
+    return { checked: true, job: SLUG_RE.test(slug) ? findJob(jobs, slug) || null : null };
   } catch (e) {
     console.error(`[apply] could not look up job "${slug}":`, e && e.message);
-    return null;
+    return { checked: false, job: null };
   }
 }
+
+/* What an applicant is told when the job is not taking applications.
+   The page shows these words as they are. */
+const NOT_OPEN = {
+  filled: 'This position has been filled, so we could not take your application. Thank you for your interest.',
+  closed: 'This position is no longer open, so we could not take your application. Thank you for your interest.',
+};
 
 /* Chip answers must match the Airtable select options. typecast is on,
    so an unknown option is created rather than dropped. Cap the list
@@ -147,6 +156,24 @@ module.exports = async (req, res) => {
   if (!methodGuard(req, res, 'POST')) return;
 
   const p = readJsonBody(req);
+
+  /* Only an Open job takes applications, as of the moment this runs.
+     That covers someone who opened the page while the job was open and
+     sent the form after it was filled or taken down, and anything sent
+     here with no job, or a job that is not on the website.
+
+     The one exception is when the Jobs table cannot be read. Then there
+     is no telling, and the application is taken without its job link:
+     turning away a real applicant over a read that failed would be the
+     worse mistake. */
+  const { checked, job } = await jobFor(str(p.job, 60).toLowerCase());
+  if (checked && !(job && job.status === 'Open')) {
+    const filled = !!job && job.status === 'Filled';
+    return res.status(409).json({
+      error: filled ? 'Position filled' : 'Position not open',
+      message: filled ? NOT_OPEN.filled : NOT_OPEN.closed,
+    });
+  }
 
   const firstName = str(p.firstName, 80);
   const lastName  = str(p.lastName, 80);
@@ -248,7 +275,6 @@ module.exports = async (req, res) => {
   }
 
   try {
-    const job = await jobFor(str(p.job, 60).toLowerCase());
     if (job) fields[F.job] = [job.id];
 
     /* The physical questions. Both columns stay empty for a job that

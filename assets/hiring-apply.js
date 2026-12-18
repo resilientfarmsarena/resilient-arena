@@ -379,6 +379,14 @@
       say(text);
     }
 
+    /* The job stopped taking applications while this page was open.
+       Trying again cannot work, so the button stays off. */
+    function stop(text) {
+      btn.disabled = true;
+      btn.textContent = "Not taking applications";
+      say(text);
+    }
+
     var tooBigToShrink = false;
     var prep = file
       ? prepareResume(file, MAX_FILE_BYTES).then(function (packed) {
@@ -402,10 +410,19 @@
         });
       })
       .then(function (res) {
+        if (res.status === 409) {
+          /* Filled or taken down. The server sends the words to show. */
+          return res.json().catch(function () { return {}; }).then(function (b) {
+            var err = new Error("position not open");
+            err.final = (b && b.message) || "This position is no longer open, so we could not take your application.";
+            throw err;
+          });
+        }
         if (!res.ok) throw new Error("Server responded " + res.status);
         finish();
       })
       .catch(function (err) {
+        if (err && err.final) { stop(err.final); return; }
         if (err && err.friendly) { retry(err.friendly); return; }
         retry("That did not go through. Check your signal and try again, or call us at (325) 627-3726 and we will take it over the phone.");
       });

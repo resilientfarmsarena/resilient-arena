@@ -55,6 +55,10 @@ const F = {
   /* Read only for the search engine job listing data, which has to
      carry a posting date. Never printed on a page. */
   datePosted:   'flduh6jP3WXHsCVHG',
+  /* "Date Closed": the day the app marked the job Filled, as a plain
+     calendar date. Read for one thing only, the thirty days a filled
+     job stays on the website. */
+  dateClosed:   'fldBa6vmqYnXoYyCB',
   /* Sections of the job page switched off in the app's job editor.
      Their text stays in the fields above so a section can be switched
      back on. */
@@ -180,6 +184,7 @@ function shape(record) {
     fit: items(f[F.fit]),
     fitClosing: paragraphs(f[F.fitClosing]),
     datePosted: text(f[F.datePosted]),
+    dateClosed: text(f[F.dateClosed]),
     physical: paragraphs(f[F.physical]),
   }, ...off);
 }
@@ -212,6 +217,57 @@ function openJobs(jobs) {
     .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
 }
 
+/* STATUS. The Status column holds one of four words, and the website
+   goes by the word itself, never by the column's list of choices:
+
+     Draft    not posted. Its link is page not found.
+     Open     listed, full page, application form.
+     Filled   someone was hired. Stays up for thirty days, marked
+              filled, with no way to apply, then comes off by itself.
+     Closed   taken down. Off the list at once; its link says the
+              position is no longer open.
+
+   Any other word, or none, is treated like a job that is not there.
+
+   Nothing changes a Filled job's status when its thirty days run out.
+   The date is checked every time the table is read. */
+const FILLED_DAYS = 30;
+
+/* Today's date where the arena is, as YYYY-MM-DD. en-CA prints a date
+   in exactly that shape. */
+const TEXAS_DAY = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+function todayInTexas(now = new Date()) {
+  return TEXAS_DAY.format(now);
+}
+
+/* The last day a filled job shows: Date Closed plus thirty days. Both
+   are plain calendar dates, so the sum is done on the date alone, with
+   no clock or time zone in it. Empty when Date Closed is missing or is
+   not a date, which reads as already past. */
+function filledThrough(job) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(job.dateClosed || '');
+  if (!m) return '';
+  const last = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + FILLED_DAYS));
+  return Number.isNaN(last.getTime()) ? '' : last.toISOString().slice(0, 10);
+}
+
+/* A Filled job that is still inside its thirty days. */
+function showsFilled(job, today = todayInTexas()) {
+  if (!job || job.status !== 'Filled') return false;
+  const last = filledThrough(job);
+  return !!last && today <= last;
+}
+
+/* For the public list, after the open jobs: filled jobs still inside
+   their thirty days, the most recently filled first. */
+function filledJobs(jobs, today = todayInTexas()) {
+  return jobs
+    .filter((j) => showsFilled(j, today) && SLUG_RE.test(j.slug))
+    .sort((a, b) => b.dateClosed.localeCompare(a.dateClosed) || a.title.localeCompare(b.title));
+}
+
 /* Link names a job used to have. A link that was texted, posted or
    printed keeps working after a rename: the page forwards to the new
    name, and an application or a visit sent under the old name still
@@ -222,13 +278,13 @@ const RENAMED = {
 };
 
 /* One job by its link name. If two rows were ever given the same name,
-   the open one wins, then the closed one, so a stray draft can never
-   hide a job that is posted. */
+   the open one wins, then the filled one, then the closed one, so a
+   stray draft can never hide a job that is posted. */
 function findJob(jobs, slug) {
-  const rank = { Open: 0, Closed: 1 };
+  const rank = { Open: 0, Filled: 1, Closed: 2 };
   const named = (name) => jobs
     .filter((j) => j.slug === name)
-    .sort((a, b) => (rank[a.status] ?? 2) - (rank[b.status] ?? 2))[0] || null;
+    .sort((a, b) => (rank[a.status] ?? 3) - (rank[b.status] ?? 3))[0] || null;
   return named(slug) || (RENAMED[slug] ? named(RENAMED[slug]) : null);
 }
 
@@ -281,4 +337,4 @@ async function addViewNow(recordId, first) {
   return true;
 }
 
-module.exports = { SLUG_RE, fetchJobs, openJobs, findJob, addView };
+module.exports = { SLUG_RE, fetchJobs, openJobs, filledJobs, showsFilled, findJob, addView };

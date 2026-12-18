@@ -210,20 +210,35 @@ function payLine(job) {
 /* A job on the list: photo, what kind of job, title, summary, and the
    way in. Schedule and pay are on the job's own page, and the summary
    can carry them; they are left off the card (Tyesha, 12/8). */
-function jobCard(job) {
+function jobCard(job, { filled = false } = {}) {
   const kicker = [job.type, job.taxForm, job.location].filter(Boolean).map(esc).join(' &middot; ');
-  return `<a class="job${job.photo ? '' : ' job--plain'}" href="/hiring/${esc(job.slug)}">
+  return `<a class="job${job.photo ? '' : ' job--plain'}${filled ? ' job--filled' : ''}" href="/hiring/${esc(job.slug)}">
   ${job.photo ? `<div class="job-photo"><img src="${esc(job.photo.url)}" alt="" loading="lazy" decoding="async"></div>` : ''}
   <div class="job-main">
+    ${filled ? '<div class="job-flag">Position filled</div>' : ''}
     ${kicker ? `<div class="job-kicker">${kicker}</div>` : ''}
     <h2 class="job-title">${esc(job.title)}</h2>
     ${job.summary ? `<p class="job-sum">${esc(job.summary)}</p>` : ''}
-    <span class="btn">See this job</span>
+    ${filled ? '' : '<span class="btn">See this job</span>'}
   </div>
 </a>`;
 }
 
-function listPage(jobs) {
+/* Jobs that were filled in the last thirty days, shown under the open
+   ones so someone following an old link can see the job was real and
+   that it is taken. A filled card has the tag and no button; it still
+   opens the job's page, which says the same and has no form. */
+function filledList(filled) {
+  if (!filled.length) return '';
+  return `<div class="filled">
+          <div class="count count--filled"><i></i><strong>Recently filled</strong></div>
+          <div class="list">
+${filled.map((j) => jobCard(j, { filled: true })).join('\n')}
+          </div>
+        </div>`;
+}
+
+function listPage(jobs, filled = []) {
   const none = jobs.length === 0;
   const count = `${jobs.length} open position${jobs.length === 1 ? '' : 's'}`;
 
@@ -249,8 +264,9 @@ function listPage(jobs) {
           <p class="empty-alt">Or call us at <a class="link" href="tel:${PHONE_TEL}">${PHONE_SHOWN}</a>.</p>
         </div>` : `<div class="count"><i></i><strong>${count}</strong></div>
         <div class="list">
-${jobs.map(jobCard).join('\n')}
+${jobs.map((j) => jobCard(j)).join('\n')}
         </div>`}
+        ${filledList(filled)}
       </div>
       ${none ? '' : `<aside class="side">
         <div class="card panel">
@@ -651,7 +667,12 @@ function jobPosting(job, url) {
   return ld;
 }
 
-function jobPage(job, { preview = false } = {}) {
+/* `filled` is the same page for a job that has been filled and is
+   still inside its thirty days: everything as written, a plain note
+   that it is taken, and nothing that takes an application. No form, no
+   Apply buttons, no script, and no job listing data, so the job is not
+   advertised to search engines as open. */
+function jobPage(job, { preview = false, filled = false } = {}) {
   const url = `${SITE}/hiring/${job.slug}`;
   const where = job.location ? `Resilient Arena, ${job.location}` : 'Resilient Arena';
   const glance = [
@@ -666,7 +687,8 @@ function jobPage(job, { preview = false } = {}) {
     <div class="hero-in">
       ${preview ? `<p class="preview-note"><strong>Preview.</strong> This job is not posted yet. Only someone with this exact link can see it. It goes on the website when its status is set to Open.</p>` : ''}
       <a class="back" href="/hiring"><span aria-hidden="true">&larr;</span> All open positions</a>
-      <div class="tag">Now hiring${job.location ? ` &middot; ${esc(job.location)}` : ''}</div>
+      ${filled ? `<p class="filled-note"><strong>This position has been filled.</strong> We are not taking applications for it. <a class="link" href="/hiring">See open positions</a></p>` : ''}
+      <div class="tag">${filled ? 'Position filled' : 'Now hiring'}${job.location ? ` &middot; ${esc(job.location)}` : ''}</div>
       <h1>${accent(job.title, TITLE_OLIVE[job.slug])}</h1>
       ${paras(job.intro, 'lede')}
     </div>
@@ -679,23 +701,36 @@ function jobPage(job, { preview = false } = {}) {
         <dl>
           ${glance.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('\n          ')}
         </dl>
-        <a class="btn btn--full" href="#apply">Apply for this job</a>
-        <p class="glance-note">Takes about five minutes.</p>
+        ${filled ? `<p class="glance-filled">This position has been filled.</p>
+        <a class="btn btn--full" href="/hiring">See open positions</a>` : `<a class="btn btn--full" href="#apply">Apply for this job</a>
+        <p class="glance-note">Takes about five minutes.</p>`}
       </aside>
 
       <div class="jobmain">
 ${jobSections(job)}
 
-${applyForm(job)}
+${filled ? filledSheet() : applyForm(job)}
       </div>
     </div>
   </section>
-
+${filled ? '' : `
   <div class="applybar" id="applybar">
     <div><b>${esc(job.title)}</b>About five minutes</div>
     <a class="btn" href="#apply">Apply</a>
-  </div>
+  </div>`}
 </main>`;
+
+  if (filled) {
+    return layout({
+      title: `${job.title} - Position filled - Resilient Arena`,
+      description: `The ${job.title} position at Resilient Arena has been filled.`,
+      canonical: url,
+      index: true,
+      shareTitle: `Position filled: ${job.title}`,
+      jsonLd: null,
+      body,
+    });
+  }
 
   return layout({
     title: `${job.title} - Now hiring${job.location ? ` in ${job.location}` : ''} - Resilient Arena`,
@@ -709,6 +744,20 @@ ${applyForm(job)}
     scripts: '<script src="/assets/hiring-apply.js" defer></script>'
       + (preview ? '' : `\n<script src="/assets/job-view.js" data-job="${esc(job.slug)}" defer></script>`),
   });
+}
+
+/* Where the application form would be, on a job that has been filled. */
+function filledSheet() {
+  return `<article class="card sheet">
+  <div class="tag">Position filled</div>
+  <h2>This position has been filled</h2>
+  <p>Thank you for your interest. We are not taking applications for this job.</p>
+  <p>We are a growing outfit. See what else is open, or tell us what kind of work you do and we will keep you in mind.</p>
+  <div class="notice-actions">
+    <a class="btn" href="/hiring">See open positions</a>
+    <a class="link" href="${NOTE_HREF}">Send us a note</a>
+  </div>
+</article>`;
 }
 
 /* ------------------------------------------------------------------
@@ -733,14 +782,17 @@ function notice({ title, tag, heading, text, description }) {
 
 /* A closed job keeps its link alive. Someone who saved it, or found it
    in an old post, is told what happened and shown where to go next. */
+/* A job that was closed, or was filled more than thirty days ago. It
+   does not say the job was filled: Closed means taken down without
+   saying so, and "filled" belongs to the Filled status alone. */
 function closedPage(job) {
   return notice({
-    title: `${job.title} - Position filled - Resilient Arena`,
-    description: `The ${job.title} position at Resilient Arena has been filled.`,
-    tag: 'Position filled',
+    title: `${job.title} - No longer open - Resilient Arena`,
+    description: `The ${job.title} position at Resilient Arena is no longer open.`,
+    tag: 'No longer open',
     heading: accent(job.title, TITLE_OLIVE[job.slug]),
     text: [
-      'This position has been filled. Thank you for your interest.',
+      'This position is no longer open. Thank you for your interest.',
       'We are a growing outfit. See what else is open, or tell us what kind of work you do and we will keep you in mind.',
     ],
   });
